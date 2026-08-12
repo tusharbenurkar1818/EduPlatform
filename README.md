@@ -19,6 +19,234 @@ A backend service for an educational platform managing **users**, **sessions**, 
 | CI | GitHub Actions |
 | Containerization | Docker & Docker Compose |
 
+---
+
+## Prerequisites
+
+Make sure you have the following installed before running the project:
+
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (includes Docker Compose)
+- [Git](https://git-scm.com/)
+- Python 3.12+ _(only needed if running tests locally without Docker)_
+
+---
+
+## Setup & Installation
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/yourusername/edu-platform.git
+cd edu-platform
+```
+
+### 2. Create the environment file
+
+```bash
+cp .env.example .env
+```
+
+The default `.env` works out of the box for local development. If you're deploying anywhere beyond localhost, update `SECRET_KEY` with a strong random value:
+
+```bash
+# Generate a secure key
+python3 -c "import secrets; print(secrets.token_hex(32))"
+```
+
+Paste the output as the value of `SECRET_KEY` in your `.env`.
+
+### 3. Build and start all services
+
+```bash
+docker compose up --build
+```
+
+This single command:
+- Builds the API and worker Docker images
+- Starts PostgreSQL 16 and Redis 7
+- Runs `alembic upgrade head` to apply all database migrations
+- Starts the FastAPI server on port `8000`
+- Starts the background evaluation worker
+
+Wait until you see:
+```
+api-1  | INFO: Uvicorn running on http://0.0.0.0:8000
+```
+
+### 4. Seed demo data
+
+In a new terminal tab, run:
+
+```bash
+docker compose exec api python -m scripts.seed
+```
+
+This creates:
+- 1 admin, 2 teachers, 2 parents
+- 4 students linked to teachers and parents
+- 4 sessions across various statuses (scheduled, completed, cancelled)
+
+---
+
+## Running the API
+
+Once the stack is up, the API is available at:
+
+| URL | Description |
+|---|---|
+| `http://localhost:8000/docs` | Swagger UI — interactive API explorer |
+| `http://localhost:8000/redoc` | ReDoc — clean read-only docs |
+| `http://localhost:8000/health` | Health check (no auth needed) |
+| `http://localhost:8000/openapi.json` | Raw OpenAPI schema |
+
+---
+
+## How to Use the API (Step by Step)
+
+### Step 1 — Login and get a token
+
+Open `http://localhost:8000/docs`, find `POST /auth/login`, click **Try it out**, and execute with:
+
+```json
+{
+  "email": "admin@eduplatform.com",
+  "password": "Password123!"
+}
+```
+
+Copy the `access_token` from the response.
+
+### Step 2 — Authorize in Swagger
+
+1. Click the **Authorize** button (top right, padlock icon)
+2. Scroll to **BearerAuth (http, Bearer)**
+3. Paste your token → click **Authorize** → **Close**
+
+All protected endpoints will now work.
+
+### Step 3 — Try the endpoints
+
+**Get your profile:**
+```
+GET /me
+```
+
+**List all sessions:**
+```
+GET /sessions
+```
+
+**Get a single session:**
+```
+GET /sessions/{id}
+```
+
+**Create a session** (teacher or admin only):
+```json
+POST /sessions
+{
+  "title": "Algebra Class",
+  "description": "Linear equations",
+  "student_id": "<student_id>",
+  "scheduled_at": "2026-09-01T10:00:00Z"
+}
+```
+
+**Update a session:**
+```json
+PUT /sessions/{id}
+{
+  "title": "Updated Title",
+  "status": "completed"
+}
+```
+
+**Delete a session:**
+```
+DELETE /sessions/{id}
+→ HTTP 204 (no body)
+```
+
+**Queue an evaluation:**
+```
+POST /sessions/{id}/evaluate
+→ Returns evaluation_id and status QUEUED
+```
+
+**Poll evaluation result** (worker processes it in ~3 seconds):
+```
+GET /evaluations/{id}
+→ Returns status COMPLETED with result
+```
+
+---
+
+## Demo Credentials
+
+Password for all accounts: `Password123!`
+
+| Role | Email |
+|---|---|
+| Admin | `admin@eduplatform.com` |
+| Teacher | `jane.teacher@eduplatform.com` |
+| Teacher | `mark.teacher@eduplatform.com` |
+| Parent | `paula.parent@eduplatform.com` |
+| Parent | `peter.parent@eduplatform.com` |
+
+---
+
+## Seeded Data IDs
+
+Use these IDs directly in Swagger to test endpoints without creating new records.
+
+**Sessions:**
+
+| Title | ID |
+|---|---|
+| Algebra Fundamentals | `8782e819-602b-48f0-832c-b4bd4dea2b04` |
+| Intro to Chemistry | `5ffeeea2-b7e0-48ae-9b8a-99930e21cd05` |
+| Reading Comprehension | `b91cc8f7-4b5e-4cfd-9d9e-1a7139e01e44` |
+| World History | `e520d13d-b62a-4f4f-b2f8-1eb62ffb76a5` |
+
+**Students:**
+
+| Name | ID |
+|---|---|
+| Sam Student | `3e66d10e-c78a-4bce-8a3e-28f77b2b1527` |
+| Sara Student | `298280bd-b894-4d75-a902-69703972543e` |
+| Leo Student | `4940b0c8-472d-4a95-a2b6-0fabb60dbf8e` |
+| Lily Student | `a603fcad-b39e-4a79-8d8b-ed1968d8ccc1` |
+
+---
+
+## How to Run Tests
+
+Tests use an in-memory SQLite database and a fake Redis — no Docker needed.
+
+```bash
+# Install dev dependencies
+pip install -r requirements-dev.txt
+
+# Run the full test suite
+pytest --cov=app --cov-report=term-missing
+```
+
+Test coverage includes: authentication, RBAC boundaries (401/403/404), session CRUD, evaluation queue, and Redis cache population/invalidation.
+
+---
+
+## Stopping the Stack
+
+```bash
+# Stop all containers (preserves data volumes)
+docker compose down
+
+# Stop and wipe all data (clean slate)
+docker compose down -v
+```
+
+---
+
 ## Architecture
 
 The project follows a layered / clean-architecture style so that HTTP concerns,
@@ -36,12 +264,6 @@ Request
   -> app/workers                (background evaluation worker, separate process)
 ```
 
-Benefits of this split:
-- **Repositories** never see an `HTTPException` — they only do queries.
-- **Services** hold all authorization + business rules, and are reusable outside HTTP
-  (e.g. called from the worker or a script) if needed.
-- **Routes** stay thin: parse → call service → return schema.
-
 ## Folder Structure
 
 ```
@@ -56,19 +278,17 @@ edu-platform/
 │   │   └── rbac.py            # require_roles() dependency factory
 │   ├── models/                # SQLAlchemy ORM: User, Student, Session, Evaluation
 │   ├── repositories/          # pure data-access classes
-│   ├── schemas/                # Pydantic v2 request/response models
-│   ├── services/                # business logic (auth, session, evaluation)
+│   ├── schemas/               # Pydantic v2 request/response models
+│   ├── services/              # business logic (auth, session, evaluation)
 │   ├── workers/
 │   │   └── evaluation_worker.py
 │   └── main.py
-├── alembic/                    # migrations
-├── scripts/seed.py             # demo data seeder
-├── tests/                      # pytest suite
+├── alembic/                   # migrations
+├── scripts/seed.py            # demo data seeder
+├── tests/                     # pytest suite
 ├── .github/workflows/ci.yml
 ├── Dockerfile
 ├── docker-compose.yml
-├── ASSESSMENT_NOTE.md
-├── COMMIT_HISTORY.md
 └── README.md
 ```
 
@@ -79,106 +299,45 @@ edu-platform/
 │   users    │        │   students   │        │  sessions  │        │ evaluations  │
 ├────────────┤        ├──────────────┤        ├────────────┤        ├──────────────┤
 │ id (PK)    │◄──┐    │ id (PK)      │◄──┐    │ id (PK)    │◄──┐    │ id (PK)      │
-│ name       │   │    │ name         │   │    │ teacher_id │   │    │ session_id   │──┐
-│ email UQ   │   ├────│ teacher_id FK│   ├────│ student_id │   ├────│  (UQ, FK)    │  │
-│ password_h │   │    │ parent_id FK │───┘    │ title      │   │    │ status       │  │
-│ role(enum) │   └────┘              │        │ description│   │    │ result       │  │
-│ created_at │                       │        │ scheduled_at│  │    │ queued_at    │  │
-│ updated_at │                       │        │ status     │   └────│ started_at   │  │
-└────────────┘                       │        │ created_at │        │ completed_at │  │
-                                      │        │ updated_at │        │ created_at   │  │
-                                      │        └──────┬─────┘        └──────────────┘  │
-                                      │               └──────────────────────────────┘  │
-                                      └────────────────────────────────────────────────┘
+│ name       │   │    │ name         │   │    │ teacher_id │   │    │ session_id   │
+│ email UQ   │   ├────│ teacher_id FK│   ├────│ student_id │   ├────│ status       │
+│ password_h │   │    │ parent_id FK │───┘    │ title      │   │    │ result       │
+│ role(enum) │   └────┘              │        │ description│   │    │ queued_at    │
+│ created_at │                       │        │ scheduled_at│  │    │ started_at   │
+│ updated_at │                       │        │ status     │   │    │ completed_at │
+└────────────┘                       │        │ created_at │   │    │ created_at   │
+                                      │        │ updated_at │   └────┘              │
+                                      │        └────────────┘                       │
+                                      └─────────────────────────────────────────────┘
 ```
 
-Relationships:
-- `users.role = teacher` → many `students` (via `students.teacher_id`)
-- `users.role = parent` → many `students` (via `students.parent_id`)
-- `students` → many `sessions`
-- `sessions` → one `evaluations` (1:1, enforced via `UNIQUE(session_id)`)
-
-Indexes: `users.email` (unique), `users.role`, `students.teacher_id`, `students.parent_id`,
-`sessions.teacher_id`, `sessions.student_id`, `sessions.status`, `evaluations.session_id`
-(unique), `evaluations.status`.
-
 ## How RBAC Works
-
-RBAC is implemented as **FastAPI dependencies**, not raw ASGI middleware, so each route
-can compose exactly the guard it needs (`app/middleware/rbac.py` + per-service checks in
-`app/services/*_service.py`):
 
 | Role | Sessions | Evaluations |
 |---|---|---|
 | **admin** | full CRUD on all sessions | can trigger/read all evaluations |
-| **teacher** | CRUD only on sessions where `teacher_id == self.id` | can trigger/read only for own sessions |
-| **parent** | read-only, only sessions belonging to their own children | read-only, only for their children's sessions |
+| **teacher** | CRUD only on own sessions (`teacher_id == self.id`) | can trigger/read only for own sessions |
+| **parent** | read-only, only sessions for their own children | read-only, only for their children's sessions |
 
 Status codes:
-- **401** — missing/invalid/expired JWT (`get_current_user` dependency)
-- **403** — authenticated, but the role is fundamentally not allowed to do this
-  action (e.g. a parent trying to `POST /sessions`)
-- **404** — authenticated and role-eligible in general, but this *specific* resource
-  isn't theirs (e.g. a teacher requesting another teacher's session, or a parent
-  requesting a session for a child that isn't theirs). This is intentional: returning
-  404 instead of 403 avoids leaking the existence of resources the user has no
-  relationship to.
+- **401** — missing/invalid/expired JWT
+- **403** — authenticated but role not allowed for this action
+- **404** — authenticated and role-eligible, but resource doesn't belong to you (intentional: avoids leaking resource existence)
 
 ## How Redis Works (Caching)
 
-- `GET /sessions/{id}` checks Redis first (`session:{id}` key).
-- On a miss, it loads from Postgres, runs the RBAC check, and populates the cache with a
-  **60 second TTL** (`SESSION_CACHE_TTL_SECONDS`).
-- `PUT /sessions/{id}` and `DELETE /sessions/{id}` explicitly `DEL` the cache key so
-  stale data is never served after a write.
+- `GET /sessions/{id}` checks Redis first (`session:{id}` key, 60s TTL).
+- On a miss, loads from Postgres, runs RBAC check, then populates cache.
+- `PUT` and `DELETE` on a session explicitly invalidate its cache key.
 
-## How the Queue Works
+## How the Evaluation Queue Works
 
-- `POST /sessions/{id}/evaluate` creates (or reuses) an `Evaluation` row in `QUEUED`
-  status and `LPUSH`es a JSON job (`{evaluation_id, session_id}`) onto the Redis list
-  `evaluation_queue`.
-- A separate **worker process** (`app/workers/evaluation_worker.py`, started
-  automatically by `docker compose up`) runs `BRPOP` in a loop, and for each job:
-  1. Marks the evaluation `PROCESSING` (`started_at` set).
-  2. Simulates work with `await asyncio.sleep(3)` (no external/LLM call).
-  3. Marks it `COMPLETED` with the dummy result `"Evaluation completed successfully."`
-     (`completed_at` set).
-- `GET /evaluations/{id}` lets the caller poll for status/result, RBAC-scoped the same
-  way as sessions.
-
-## How to Run
-
-```bash
-cp .env.example .env   # adjust SECRET_KEY for anything beyond local dev
-docker compose up --build
-```
-
-This starts Postgres, Redis, the API (after running `alembic upgrade head`), and the
-worker. The API is then available at `http://localhost:8000`, with interactive docs at
-`http://localhost:8000/docs`.
-
-Seed demo data (1 admin, 2 teachers, 2 parents, 4 students, 4 sessions):
-
-```bash
-docker compose exec api python -m scripts.seed
-```
-
-Demo credentials (password for all: `Password123!`):
-- `admin@eduplatform.com`
-- `jane.teacher@eduplatform.com`, `mark.teacher@eduplatform.com`
-- `paula.parent@eduplatform.com`, `peter.parent@eduplatform.com`
-
-## How to Test
-
-```bash
-pip install -r requirements-dev.txt
-pytest --cov=app --cov-report=term-missing
-```
-
-Tests run against an in-memory SQLite database and a fake in-memory Redis stand-in
-(see `tests/conftest.py`), so the full suite runs without Docker. They cover:
-authentication, RBAC (teacher/parent/admin boundaries, 401/403/404 semantics), session
-CRUD, the evaluation queue endpoint, and cache population/invalidation.
+- `POST /sessions/{id}/evaluate` creates an `Evaluation` row in `QUEUED` status and pushes a job onto the `evaluation_queue` Redis list.
+- The worker process runs `BRPOP` in a loop and for each job:
+  1. Marks evaluation `PROCESSING`
+  2. Simulates work with `asyncio.sleep(3)`
+  3. Marks it `COMPLETED` with result `"Evaluation completed successfully."`
+- `GET /evaluations/{id}` lets you poll for status and result.
 
 ## API Endpoints
 
@@ -189,26 +348,14 @@ CRUD, the evaluation queue endpoint, and cache population/invalidation.
 | GET | `/me` | any | Current user profile |
 | POST | `/sessions` | teacher/admin | Create a session |
 | GET | `/sessions` | any | List sessions scoped to role |
-| GET | `/sessions/{id}` | any (scoped) | Fetch one session (cached) |
+| GET | `/sessions/{id}` | any (scoped) | Fetch one session (Redis cached) |
 | PUT | `/sessions/{id}` | owning teacher/admin | Update a session |
 | DELETE | `/sessions/{id}` | owning teacher/admin | Delete a session |
 | POST | `/sessions/{id}/evaluate` | owning teacher/admin | Queue an evaluation |
 | GET | `/evaluations/{id}` | any (scoped) | Fetch evaluation status/result |
 | GET | `/health` | none | Liveness/readiness probe |
 
-Full request/response schemas and examples are available via Swagger at `/docs`
-(OpenAPI JSON at `/openapi.json`).
-
-## Screenshots
-
-_Add screenshots after running the app locally:_
-
-- `docs/screenshots/swagger-overview.png` — Swagger UI endpoint list
-- `docs/screenshots/auth-flow.png` — register/login flow
-- `docs/screenshots/evaluation-flow.png` — queue → worker logs → completed evaluation
-
 ## Further Reading
 
-- [`ASSESSMENT_NOTE.md`](./ASSESSMENT_NOTE.md) — design rationale, tradeoffs, and
-  production readiness gaps.
+- [`ASSESSMENT_NOTE.md`](./ASSESSMENT_NOTE.md) — design rationale, tradeoffs, and production readiness gaps.
 - [`COMMIT_HISTORY.md`](./COMMIT_HISTORY.md) — suggested incremental commit history.
