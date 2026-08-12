@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.db.redis import get_redis_pool
 from app.models.session import Session
-from app.models.student import Student
 from app.models.user import User, UserRole
 from app.repositories.session_repo import SessionRepository
 from app.repositories.student_repo import StudentRepository
@@ -72,7 +71,6 @@ class SessionService:
         cache_key = _cache_key(session_id)
         cached = await self.redis.get(cache_key)
         if cached:
-            data = json.loads(cached)
             session = await self.repo.get_by_id(session_id)
             if not session:
                 raise NotFoundError(detail="Session not found")

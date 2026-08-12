@@ -1,5 +1,5 @@
 """Tests for the evaluation queue endpoint and evaluation retrieval."""
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pytest
 
@@ -31,7 +31,7 @@ async def test_evaluate_session_queues_job(client, db_session):
         headers=auth_headers(t_token),
         json={
             "title": "Algebra",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -57,7 +57,7 @@ async def test_parent_cannot_trigger_evaluation(client, db_session):
         headers=auth_headers(t_token),
         json={
             "title": "Algebra",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -79,7 +79,7 @@ async def test_get_evaluation_by_id(client, db_session):
         headers=auth_headers(t_token),
         json={
             "title": "Algebra",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": str(student.id),
         },
     )

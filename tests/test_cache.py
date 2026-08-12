@@ -1,5 +1,5 @@
 """Tests for Redis-based session caching and invalidation."""
-from datetime import datetime, timezone
+from datetime import datetime
 
 import pytest
 
@@ -31,7 +31,7 @@ async def test_get_session_populates_cache(client, db_session):
         headers=auth_headers(t_token),
         json={
             "title": "Algebra",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -52,7 +52,7 @@ async def test_update_invalidates_cache(client, db_session):
         headers=auth_headers(t_token),
         json={
             "title": "Algebra",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": str(student.id),
         },
     )

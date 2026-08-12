@@ -1,6 +1,6 @@
 """Password hashing and JWT token utilities."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Any
 
 from jose import JWTError, jwt
@@ -25,7 +25,7 @@ def create_access_token(
     subject: str, extra_claims: dict[str, Any] | None = None
 ) -> str:
     """Create a signed JWT access token for the given subject (user id)."""
-    expire = datetime.now(timezone.utc) + timedelta(
+    expire = datetime.now(datetime.UTC) + timedelta(
         minutes=settings.access_token_expire_minutes
     )
 

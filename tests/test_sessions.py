@@ -1,5 +1,5 @@
 """Tests for Session CRUD and role-scoped listing."""
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 
 import pytest
 
@@ -32,7 +32,7 @@ async def test_teacher_can_create_and_read_own_session(client, db_session):
         json={
             "title": "Algebra",
             "description": "Linear equations",
-            "scheduled_at": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
+            "scheduled_at": (datetime.now(datetime.UTC) + timedelta(days=1)).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -49,7 +49,7 @@ async def test_session_create_requires_auth(client):
         "/sessions",
         json={
             "title": "X",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": "00000000-0000-0000-0000-000000000000",
         },
     )
@@ -66,7 +66,7 @@ async def test_update_and_delete_session(client, db_session):
         headers=auth_headers(t_token),
         json={
             "title": "Chemistry",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -100,7 +100,7 @@ async def test_update_can_clear_description(client, db_session):
         json={
             "title": "Chemistry",
             "description": "Remove me",
-            "scheduled_at": datetime.now(timezone.utc).isoformat(),
+            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
             "student_id": str(student.id),
         },
     )

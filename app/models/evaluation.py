@@ -10,7 +10,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 
-class EvaluationStatus(str, enum.Enum):
+class EvaluationStatus(enum.StrEnum):
     QUEUED = "QUEUED"
     PROCESSING = "PROCESSING"
     COMPLETED = "COMPLETED"
@@ -30,7 +30,11 @@ class Evaluation(Base):
         nullable=False,
     )
     status: Mapped[EvaluationStatus] = mapped_column(
-        Enum(EvaluationStatus, name="evaluation_status", values_callable=lambda x: [e.value for e in x]),
+        Enum(
+            EvaluationStatus,
+            name="evaluation_status",
+            values_callable=lambda x: [e.value for e in x],
+        ),
         nullable=False,
         default=EvaluationStatus.QUEUED,
         index=True,

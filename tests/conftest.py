@@ -1,17 +1,14 @@
 """Pytest fixtures: isolated in-memory DB per test + fake Redis + test client."""
-import asyncio
-import uuid
 from collections.abc import AsyncGenerator
 
-import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.api.deps import get_db
-from app.db.base import Base
 from app.db import redis as redis_module
+from app.db.base import Base
 from app.main import app
 from app.models import *  # noqa: F401,F403
 
