@@ -1,6 +1,6 @@
 """Data-access layer for Evaluation entities."""
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -33,7 +33,7 @@ class EvaluationRepository:
 
     async def mark_processing(self, evaluation: Evaluation) -> Evaluation:
         evaluation.status = EvaluationStatus.PROCESSING
-        evaluation.started_at = datetime.now(datetime.UTC)
+        evaluation.started_at = datetime.now(UTC)
         await self.db.commit()
         await self.db.refresh(evaluation)
         return evaluation
@@ -41,7 +41,7 @@ class EvaluationRepository:
     async def mark_completed(self, evaluation: Evaluation, result: str) -> Evaluation:
         evaluation.status = EvaluationStatus.COMPLETED
         evaluation.result = result
-        evaluation.completed_at = datetime.now(datetime.UTC)
+        evaluation.completed_at = datetime.now(UTC)
         await self.db.commit()
         await self.db.refresh(evaluation)
         return evaluation

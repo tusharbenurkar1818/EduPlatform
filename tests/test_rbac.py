@@ -1,5 +1,5 @@
 """Tests enforcing RBAC rules across roles."""
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytest
 
@@ -32,7 +32,7 @@ async def test_teacher_cannot_access_other_teachers_session(client, db_session):
         headers=auth_headers(t1_token),
         json={
             "title": "Algebra",
-            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
+            "scheduled_at": datetime.now(UTC).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -60,7 +60,7 @@ async def test_parent_can_read_own_childs_session_but_not_create(client, db_sess
         headers=auth_headers(t_token),
         json={
             "title": "Reading",
-            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
+            "scheduled_at": datetime.now(UTC).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -74,7 +74,7 @@ async def test_parent_can_read_own_childs_session_but_not_create(client, db_sess
         headers=auth_headers(parent_token),
         json={
             "title": "Should fail",
-            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
+            "scheduled_at": datetime.now(UTC).isoformat(),
             "student_id": str(student.id),
         },
     )
@@ -101,7 +101,7 @@ async def test_parent_cannot_view_other_parents_child_session(client, db_session
         headers=auth_headers(t_token),
         json={
             "title": "History",
-            "scheduled_at": datetime.now(datetime.UTC).isoformat(),
+            "scheduled_at": datetime.now(UTC).isoformat(),
             "student_id": str(student.id),
         },
     )

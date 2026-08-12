@@ -4,7 +4,7 @@
 Run with: python -m scripts.seed
 """
 import asyncio
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 
 from app.core.security import hash_password
 from app.db.session import AsyncSessionLocal
@@ -63,7 +63,7 @@ async def seed() -> None:
         for s in (student1, student2, student3, student4):
             await db.refresh(s)
 
-        now = datetime.now(datetime.UTC)
+        now = datetime.now(UTC)
         sessions = [
             Session(
                 teacher_id=teacher1.id,
